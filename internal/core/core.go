@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"regexp"
 	"strconv"
 	"sync"
@@ -341,6 +342,11 @@ func (co *Core) CancelJobGroup(groupID string, purge bool) error {
 func (co *Core) makeJob(j models.JobReq, taskName string) (tasqueue.Job, error) {
 	if j.JobID != "" && !reJobID.MatchString(j.JobID) {
 		return tasqueue.Job{}, errors.New("invalid characters in the `job_id`")
+	}
+
+	// The queue counts retries in a uint32, where a value out of range would wrap around.
+	if j.Retries < 0 || int64(j.Retries) > math.MaxUint32 {
+		return tasqueue.Job{}, fmt.Errorf("invalid `retries`: it should be between 0 and %d", uint32(math.MaxUint32))
 	}
 
 	task, ok := co.tasks[taskName]
